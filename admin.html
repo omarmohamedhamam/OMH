@@ -1,0 +1,82 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><script>try{var t=localStorage.getItem("omh-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>OMH — Admin</title>
+<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600&family=Readex+Pro:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b0b0d;--ink:#f1ede4;--mu:#8f8a7e;--ln:rgba(241,237,228,.16);--ac:#c9a45c;--er:#ff6b5e}
+:root[data-theme="light"]{--bg:#efece5;--ink:#0e0e10;--mu:#6b665b;--ln:rgba(14,14,16,.16);--ac:#8f6b1f;--er:#c4271b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.6 'Familjen Grotesk','Readex Pro',system-ui,sans-serif;padding:max(24px,env(safe-area-inset-top)) clamp(18px,4vw,48px) 60px}
+main{max-width:760px;margin:auto}h1{font-weight:500;font-size:clamp(2.4rem,8vw,4.5rem);letter-spacing:-.04em;line-height:1;margin:8vh 0 6vh}h1 small{display:block;font-size:13px;letter-spacing:0;font-weight:400;color:var(--mu);margin-top:10px}
+label{display:block;font-size:13px;color:var(--mu);margin:18px 0 0}
+input,select{display:block;width:100%;margin-top:4px;padding:10px 0;border:0;border-bottom:1px solid var(--ln);border-radius:0;background:transparent;color:var(--ink);font:inherit;font-size:17px}
+input:focus,select:focus{outline:0;border-bottom-color:var(--ink)}button:focus-visible,a:focus-visible{outline:2px solid var(--ac);outline-offset:4px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}@media(max-width:560px){.two{grid-template-columns:1fr}}
+button{font:inherit;font-weight:500;cursor:pointer;border:1px solid var(--ink);background:var(--ink);color:var(--bg);padding:13px 28px;margin-top:26px;transition:background .3s,color .3s}button:hover{background:transparent;color:var(--ink)}button:disabled{opacity:.4}
+#msg{min-height:1.6em;color:var(--mu);margin:14px 0 0}
+#list{margin-top:7vh}.row{display:flex;gap:18px;align-items:center;border-top:1px solid var(--ln);padding:16px 0}
+.row img{width:96px;height:60px;object-fit:cover;background:var(--ln);border:1px solid var(--ln)}.row .tx{flex:1;min-width:0}.acts{display:flex;gap:2px}@media(max-width:560px){.row{flex-wrap:wrap;gap:10px 14px}.row img{width:72px;height:48px}.acts{width:100%;justify-content:flex-start}.del{padding:8px 14px 8px 0}}.row b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.row small{color:var(--mu)}
+.del{background:transparent;color:var(--er);border-color:transparent;margin:0;padding:8px 12px;font-weight:400}.del:hover{background:transparent;color:var(--er);text-decoration:underline}
+a{color:var(--mu)}
+.row{position:relative;background:var(--bg);cursor:grab;-webkit-user-select:none;user-select:none}.row img{-webkit-user-drag:none}
+.hd{width:14px;height:21px;flex:none;cursor:grab;touch-action:none;opacity:.6;background:radial-gradient(circle,var(--mu) 1.6px,transparent 2.2px) 0 0/7px 7px}.hd:hover{opacity:1}
+.row.lift{z-index:3;opacity:.92;cursor:grabbing;border-top-color:transparent;box-shadow:0 18px 40px -18px rgba(0,0,0,.6)}
+.row.ins{border-top-color:var(--ac);box-shadow:inset 0 1px 0 var(--ac)}.row.ins-end{box-shadow:0 1px 0 var(--ac)}
+body.dragging,body.dragging *{cursor:grabbing!important}
+</style></head><body><main>
+<h1>OMH<small>لوحة التحكم</small></h1>
+<label>كلمة السر<input id="pw" type="password" autocomplete="current-password"></label>
+<label>لينك المشروع<input id="url" type="url" dir="ltr" placeholder="https://chromewebstore.google.com/detail/..."></label>
+<div class="two"><label>التصنيف (اختياري)<input id="cat" dir="ltr" placeholder="Chrome extension"></label>
+<label>التقنيات (اختياري، بفاصلة)<input id="tech" dir="ltr" placeholder="JavaScript, Cloudflare"></label></div>
+<div class="two"><label>عنوان (اختياري، يغيّر اللي اتقرأ)<input id="ttl"></label><label>صورة (لينك، اختياري)<input id="img" dir="ltr" placeholder="https://..."></label></div>
+<label>الملخص (اختياري، يكتبه الذكاء الاصطناعي لو سبته فاضي)<input id="sum"></label>
+<label>لغة الملخص<select id="lang"><option value="en">English</option><option value="ar">عربي</option></select></label>
+<button id="add">أضف المشروع</button> <button id="cancel" type="button" style="display:none;background:transparent;color:var(--ink)">إلغاء التعديل</button><p id="msg" role="status"></p>
+<div id="list"></div><p><a href="/">← الموقع</a></p></main>
+<script>
+const $=id=>document.getElementById(id),msg=t=>$('msg').textContent=t;
+$('pw').value=sessionStorage.getItem('pw')||'';
+const H=()=>({'content-type':'application/json','x-admin':encodeURIComponent($('pw').value)});
+const box=$('list');
+async function call(url,opt,ok){sessionStorage.setItem('pw',$('pw').value);try{const r=await fetch(url,opt);const j=await r.json().catch(()=>({}));if(!r.ok){msg(j.error||'حصل خطأ');return null}if(ok)msg(ok);return j}catch{msg('حصل خطأ في الاتصال');return null}}
+async function load(){let l=[];try{const r=await fetch('/api/projects');if(r.ok){l=await r.json();if(!Array.isArray(l))l=[]}else msg((await r.json().catch(()=>({}))).error||'مش قادر أحمّل المشاريع')}catch{msg('مش قادر أحمّل المشاريع')}
+ box.textContent='';
+ l.forEach(p=>{const d=document.createElement('div');d.className='row';d.dataset.id=p.id;
+  const hd=document.createElement('span');hd.className='hd';hd.title='اسحب لتغيير الترتيب';hd.setAttribute('aria-hidden','true');
+  const i=document.createElement('img');i.src=p.image||'';i.alt='';i.draggable=false;i.referrerPolicy='no-referrer';i.onerror=()=>i.style.visibility='hidden';
+  const t=document.createElement('div');t.className='tx';const b=document.createElement('b');b.textContent=p.title;const s=document.createElement('small');s.textContent=[p.host,p.category].filter(Boolean).join(' / ');t.append(b,s);
+  const e=document.createElement('button');e.className='del';e.style.color='var(--ink)';e.textContent='تعديل';e.onclick=()=>edit(p);
+  const up=document.createElement('button');up.className='del';up.style.color='var(--ink)';up.textContent='للأول';up.onclick=async()=>{if(await call('/api/projects?id='+p.id,{method:'PATCH',headers:H(),body:JSON.stringify({pin:true})}))load()};
+  const x=document.createElement('button');x.className='del';x.textContent='حذف';
+  x.onclick=async()=>{if(!confirm('تحذف "'+p.title+'"؟'))return;if(await call('/api/projects?id='+p.id,{method:'DELETE',headers:H()}))load()};
+  const ac=document.createElement('div');ac.className='acts';ac.append(up,e,x);d.append(hd,i,t,ac);box.append(d)});}
+// ---- drag & drop ordering (mouse: grab the row anywhere / touch: grab the handle)
+let dr=null,raf=0,py=0;
+box.addEventListener('pointerdown',e=>{if(e.button||!e.isPrimary||dr)return;const row=e.target.closest('.row');if(!row)return;
+ if(!(e.target.closest('.hd')||(e.pointerType==='mouse'&&!e.target.closest('button'))))return;
+ dr={row,pid:e.pointerId,y0:e.clientY,s0:scrollY,on:false,to:undefined};py=e.clientY});
+function place(){if(!dr||!dr.on)return;dr.row.style.transform='translateY('+(py-dr.y0+(scrollY-dr.s0))+'px)';
+ const rows=[...box.children].filter(r=>r!==dr.row);rows.forEach(r=>r.classList.remove('ins','ins-end'));
+ let to=null;for(const r of rows){const b=r.getBoundingClientRect();if(py<b.top+b.height/2){to=r;break}}
+ dr.to=to;if(to)to.classList.add('ins');else if(rows.length)rows[rows.length-1].classList.add('ins-end')}
+function tick(){if(!dr||!dr.on)return;if(py<70)scrollBy(0,-Math.ceil((70-py)/5));else if(py>innerHeight-70)scrollBy(0,Math.ceil((py-innerHeight+70)/5));place();raf=requestAnimationFrame(tick)}
+addEventListener('pointermove',e=>{if(!dr||e.pointerId!==dr.pid)return;if(e.pointerType==='mouse'&&!e.buttons){endDrag(false);return}
+ py=e.clientY;if(!dr.on){if(Math.abs(py-dr.y0)<5)return;dr.on=true;dr.row.classList.add('lift');document.body.classList.add('dragging');try{box.setPointerCapture(dr.pid)}catch(_){}raf=requestAnimationFrame(tick)}place()});
+async function endDrag(commit){const d=dr;dr=null;cancelAnimationFrame(raf);if(!d||!d.on)return;
+ try{box.releasePointerCapture(d.pid)}catch(_){}
+ d.row.classList.remove('lift');d.row.style.transform='';document.body.classList.remove('dragging');[...box.children].forEach(r=>r.classList.remove('ins','ins-end'));
+ if(!commit||d.to===undefined||d.to===d.row.nextElementSibling)return;
+ box.insertBefore(d.row,d.to);
+ const ok=await call('/api/projects',{method:'PUT',headers:H(),body:JSON.stringify({order:[...box.children].map(r=>r.dataset.id)})},'اتحفظ الترتيب');
+ if(!ok)load()}
+addEventListener('pointerup',e=>{if(dr&&e.pointerId===dr.pid)endDrag(true)});addEventListener('pointercancel',e=>{if(dr&&e.pointerId===dr.pid)endDrag(false)});
+box.addEventListener('dragstart',e=>e.preventDefault());
+let editing=null;
+function edit(p){editing=p.id;$('url').value=p.url;$('url').disabled=true;$('ttl').value=p.title||'';$('sum').value=p.summary||'';$('img').value=p.image||'';$('cat').value=p.category||'';$('tech').value=(p.tech||[]).join(', ');$('add').textContent='حفظ التعديل';$('cancel').style.display='inline-block';scrollTo({top:0,behavior:'smooth'})}
+$('cancel').onclick=reset;
+function reset(){editing=null;['url','ttl','sum','img','cat','tech'].forEach(k=>$(k).value='');$('url').disabled=false;$('add').textContent='أضف المشروع';$('cancel').style.display='none'}
+$('add').onclick=async()=>{sessionStorage.setItem('pw',$('pw').value);$('add').disabled=true;
+ if(editing){try{const r=await fetch('/api/projects?id='+editing,{method:'PATCH',headers:H(),body:JSON.stringify({title:$('ttl').value,summary:$('sum').value,image:$('img').value,category:$('cat').value,tech:$('tech').value})});const j=await r.json();msg(r.ok?'اتحفظ التعديل':j.error);if(r.ok){reset();load()}}catch{msg('حصل خطأ في الاتصال')}$('add').disabled=false;return}
+ msg('بقرأ الموقع وبكتب الملخص...');
+ try{const r=await fetch('/api/projects',{method:'POST',headers:H(),body:JSON.stringify({url:$('url').value.trim(),title:$('ttl').value,summary:$('sum').value,image:$('img').value,category:$('cat').value.trim(),tech:$('tech').value.trim(),lang:$('lang').value})});const j=await r.json();
+ if(!r.ok)msg(j.error);else{msg('تمت الإضافة: '+j.title);reset();load()}}catch{msg('حصل خطأ في الاتصال')}$('add').disabled=false};
+load();
+</script></body></html>
